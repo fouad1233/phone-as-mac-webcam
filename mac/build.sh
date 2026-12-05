@@ -69,8 +69,9 @@ plist build/installer.entitlements "
 # App icon (drawn by a tiny script, no image assets in the repo).
 xcrun swift Icon/make-icon.swift build/AppIcon.iconset >/dev/null && iconutil -c icns build/AppIcon.iconset -o "$APP/Contents/Resources/AppIcon.icns"
 
-# The Mac app installs the phone app over USB, so ship the APK inside it.
+# The Mac app installs the phone app over USB, so ship the APK inside it (and adb, if given).
 [ -f ../android/build/PhoneCam.apk ] && cp ../android/build/PhoneCam.apk "$APP/Contents/Resources/"
+[ -n "$BUNDLE_ADB" ] && cp "$BUNDLE_ADB" "$APP/Contents/Resources/adb"
 
 # Sign inside-out. Timestamps/hardened runtime only matter for notarized builds.
 codesign --force --sign "$SIGN_ID" --entitlements build/extension.entitlements "$EXT"

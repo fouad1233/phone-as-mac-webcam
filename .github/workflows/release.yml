@@ -1,0 +1,56 @@
+name: Build
+
+# Every push builds both apps (download them from the run's artifacts).
+# Pushing a tag like v1.0 also publishes a GitHub Release with the files attached.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+
+      - name: Version
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          [ "$GITHUB_REF_TYPE" = tag ] || v="1.0"
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+
+      - name: Android APK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;34.0.0" "platforms;android-34" > /dev/null
+          android/build.sh
+
+      - name: adb to bundle
+        run: |
+          curl -sSLo pt.zip https://dl.google.com/android/repository/platform-tools-latest-darwin.zip
+          unzip -q pt.zip platform-tools/adb
+          echo "BUNDLE_ADB=$PWD/platform-tools/adb" >> "$GITHUB_ENV"
+
+      - name: Mac app (universal)
+        run: |
+          ARCHS="arm64 x86_64" mac/build.sh
+          ditto -c -k --keepParent mac/build/PhoneCam.app PhoneCam-mac.zip
+          cp android/build/PhoneCam.apk PhoneCam.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhoneCam-${{ env.VERSION }}
+          path: |
+            PhoneCam-mac.zip
+            PhoneCam.apk
+
+      - name: Release
+        if: github.ref_type == 'tag'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release create "$GITHUB_REF_NAME" PhoneCam-mac.zip PhoneCam.apk --title "PhoneCam $VERSION" --generate-notes
