@@ -76,9 +76,10 @@ final class CameraEngine {
     private int generation;              // invalidates callbacks from a camera we already closed
     private int rotation;                // 0, or 180 when the phone is held the other way round
 
-    CameraEngine(CameraManager mgr, Listener listener) {
+    CameraEngine(CameraManager mgr, Listener listener, JSONObject saved) {
         this.mgr = mgr;
         this.listener = listener;
+        for (Iterator<String> it = saved.keys(); it.hasNext(); ) { String k = it.next(); put(settings, k, saved.opt(k)); }
         HandlerThread t = new HandlerThread("camera");
         t.start();
         h = new Handler(t.getLooper());

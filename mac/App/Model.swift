@@ -82,6 +82,9 @@ final class Model: ObservableObject {
     @Published var videoSize = CGSize(width: 1920, height: 1080)
     @Published var fps = 0
     @Published var mbps = 0.0
+    /// Sensor → USB (measured on the phone) + receive → decoded frame (measured here), in ms.
+    @Published var delay: Double?
+    private var decodeMs = 0.0
 
     let display = AVSampleBufferDisplayLayer()
     let camera = VirtualCamera()
@@ -100,9 +103,20 @@ final class Model: ObservableObject {
         link.onStatus = { [weak self] msg, on in DispatchQueue.main.async { self?.status = msg; self?.streaming = on } }
         link.onDevice = { [weak self] name in DispatchQueue.main.async { self?.device = name } }
         link.onConfig = { [weak self] data, hevc in self?.decoder.configure(data, hevc: hevc) }
-        link.onFrame = { [weak self] data, _ in self?.decoder.decode(data) }
+        link.onFrame = { [weak self] data, _ in
+            guard let self else { return }
+            let t = CACurrentMediaTime()
+            decoder.decode(data)
+            decodeMs = decodeMs * 0.9 + (CACurrentMediaTime() - t) * 100   // EMA, in ms
+        }
         link.onState = { [weak self] s in DispatchQueue.main.async { self?.apply(state: s) } }
-        link.onLive = { [weak self] l in DispatchQueue.main.async { self?.live = l } }
+        link.onLive = { [weak self] l in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.live = l
+                if let phone = (l["latency"] as? NSNumber)?.doubleValue { self.delay = phone + self.decodeMs }
+            }
+        }
         link.onBytes = { [weak self] n in
             guard let self else { return }
             counterLock.lock(); byteCount += n; counterLock.unlock()

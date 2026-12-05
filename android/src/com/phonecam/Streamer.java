@@ -40,6 +40,7 @@ final class Streamer implements Encoder.Sink {
     private volatile ServerSocket server;
     private volatile Socket client;
     private volatile long sentBytes;
+    private volatile double latencyMs = -1;
 
     Streamer(Listener listener) { this.listener = listener; }
 
@@ -57,6 +58,19 @@ final class Streamer implements Encoder.Sink {
     boolean isConnected() { return connected; }
 
     long sentBytes() { return sentBytes; }
+
+    /** Average time from the sensor capturing a frame to it leaving on the USB socket, -1 if unknown. */
+    double latencyMs() { return latencyMs; }
+
+    /** Camera timestamps use either the boot-time or the monotonic clock; take whichever makes sense. */
+    private void measure(byte[] p) {
+        long pts = 0;
+        for (int i = 0; i < 8; i++) pts = (pts << 8) | (p[5 + i] & 0xFF);
+        long a = android.os.SystemClock.elapsedRealtimeNanos() / 1000 - pts, b = System.nanoTime() / 1000 - pts;
+        long us = a >= 0 && a < 2_000_000 ? a : b >= 0 && b < 2_000_000 ? b : -1;
+        if (us < 0) return;
+        latencyMs = latencyMs < 0 ? us / 1000.0 : latencyMs * 0.9 + us / 10000.0;
+    }
 
     // ---- outgoing ----
 
@@ -131,8 +145,8 @@ final class Streamer implements Encoder.Sink {
                 while (connected) {
                     byte[] p = queue.take();
                     out.write(p);
-                    if (p[0] == 'F') queuedFrames.decrementAndGet();
                     if (queue.isEmpty()) out.flush();
+                    if (p[0] == 'F') { queuedFrames.decrementAndGet(); measure(p); }
                     sentBytes += p.length;
                 }
             } catch (IOException | InterruptedException ignored) {

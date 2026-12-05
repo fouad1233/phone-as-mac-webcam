@@ -69,7 +69,9 @@ public final class MainActivity extends Activity implements CameraEngine.Listene
         setShowWhenLocked(true);
         setTurnScreenOn(true);
         buildUi();
-        engine = new CameraEngine((CameraManager) getSystemService(CAMERA_SERVICE), this);
+        JSONObject saved = new JSONObject();
+        try { saved = new JSONObject(getSharedPreferences("phonecam", MODE_PRIVATE).getString("settings", "{}")); } catch (Exception ignored) { }
+        engine = new CameraEngine((CameraManager) getSystemService(CAMERA_SERVICE), this, saved);
         streamer = new Streamer(this);
         streamer.start();
         ui.post(this::tick);
@@ -497,6 +499,8 @@ public final class MainActivity extends Activity implements CameraEngine.Listene
 
     @Override public void onState(JSONObject st) {
         streamer.sendState(st);
+        JSONObject settings = st.optJSONObject("settings");
+        if (settings != null) getSharedPreferences("phonecam", MODE_PRIVATE).edit().putString("settings", settings.toString()).apply();
         ui.post(() -> {
             boolean resize = !st.optString("preview").equals(state.optString("preview"));
             state = st;
@@ -506,6 +510,7 @@ public final class MainActivity extends Activity implements CameraEngine.Listene
     }
 
     @Override public void onLive(JSONObject l) {
+        if (streamer.latencyMs() >= 0) CameraEngine.put(l, "latency", streamer.latencyMs());
         streamer.sendLive(l);
         ui.post(() -> {
             live = l;

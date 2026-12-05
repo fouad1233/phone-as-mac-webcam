@@ -143,6 +143,12 @@ struct StatusPill: View {
             Text("\(resolution) · \(model.fps) fps · \(String(format: "%.0f", model.mbps)) Mbps")
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
+            if let d = model.delay {
+                Text("≈ \(Int(d.rounded())) ms")
+                    .foregroundStyle(Color.amber)
+                    .monospacedDigit()
+                    .help("Time from the phone's sensor to a decoded frame on this Mac (exposure and display refresh not included).")
+            }
         }
         .font(.system(size: 12))
         .padding(.horizontal, 12).padding(.vertical, 7)
