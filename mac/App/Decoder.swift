@@ -55,8 +55,40 @@ final class Decoder {
                                         sampleSizeArray: &size, sampleBufferOut: &sample) == noErr, let sample else { return }
         // Synchronous decode: the frame comes out before this returns, nothing waits in a queue.
         VTDecompressionSessionDecodeFrame(session, sampleBuffer: sample, flags: [._1xRealTimePlayback], infoFlagsOut: nil) { [weak self] status, _, image, _, _ in
-            if status == noErr, let image { self?.onImage(image) }
+            if status == noErr, let image, let self { self.onImage(self.fullRange(image)) }
         }
+    }
+
+    // Samsung cameras feed the encoder full-range YUV, but the encoder's SPS says limited range (it ignores
+    // MediaFormat.KEY_COLOR_RANGE) and VideoToolbox decodes by the SPS, so the picture gets crushed blacks and
+    // oversaturated color. VideoToolbox outputs the bytes untouched, so copy them into a buffer labeled full
+    // range: the Mac then shows what the phone screen shows. ≈3 MB memcpy per 1080p frame, well under 1 ms.
+    private var pool: CVPixelBufferPool?
+    private var poolSize = (0, 0)
+
+    private func fullRange(_ src: CVPixelBuffer) -> CVPixelBuffer {
+        let w = CVPixelBufferGetWidth(src), h = CVPixelBufferGetHeight(src)
+        guard CVPixelBufferGetPixelFormatType(src) == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange else { return src }
+        if pool == nil || poolSize != (w, h) {
+            let attrs: [CFString: Any] = [kCVPixelBufferWidthKey: w, kCVPixelBufferHeightKey: h,
+                                          kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange,
+                                          kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary, kCVPixelBufferMetalCompatibilityKey: true]
+            pool = nil
+            CVPixelBufferPoolCreate(nil, nil, attrs as CFDictionary, &pool)
+            poolSize = (w, h)
+        }
+        var out: CVPixelBuffer?
+        guard let pool, CVPixelBufferPoolCreatePixelBuffer(nil, pool, &out) == kCVReturnSuccess, let dst = out else { return src }
+        CVPixelBufferLockBaseAddress(src, .readOnly); CVPixelBufferLockBaseAddress(dst, [])
+        for plane in 0..<2 {
+            let s = CVPixelBufferGetBaseAddressOfPlane(src, plane)!, d = CVPixelBufferGetBaseAddressOfPlane(dst, plane)!
+            let sb = CVPixelBufferGetBytesPerRowOfPlane(src, plane), db = CVPixelBufferGetBytesPerRowOfPlane(dst, plane)
+            let rows = CVPixelBufferGetHeightOfPlane(src, plane), n = min(sb, db)
+            if sb == db { memcpy(d, s, sb * rows) } else { for r in 0..<rows { memcpy(d + r * db, s + r * sb, n) } }
+        }
+        CVPixelBufferUnlockBaseAddress(dst, []); CVPixelBufferUnlockBaseAddress(src, .readOnly)
+        CVBufferPropagateAttachments(src, dst)   // keep the BT.709 matrix/primaries
+        return dst
     }
 
     func invalidate() {
