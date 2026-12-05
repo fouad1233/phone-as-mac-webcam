@@ -157,3 +157,7 @@ mac/       Swift app, no Xcode project: build.sh
 - **"Connect your phone with a USB cable" while it is plugged in:** use a data cable, not a charge-only one. On the phone, pick *File transfer* as the USB mode, and check that USB debugging is still on.
 - **"Camera is busy in another app":** close the camera app on the phone.
 - **The picture freezes when the phone screen turns off:** Android stops the camera for background apps. Keep PhoneCam open and use the moon button to dim the screen instead.
+
+## License
+
+[MIT](LICENSE). Free to use, change and share.
