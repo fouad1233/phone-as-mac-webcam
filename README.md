@@ -64,7 +64,11 @@ When the phone isn't connected, the PhoneCam camera shows a *"Waiting for your p
 | Sliders button | All settings |
 | Moon button | Dims the screen to save battery and heat, and keeps streaming. Tap to wake. |
 
-The phone works in either landscape direction, and the Mac turns the picture to match. Settings are remembered on the phone.
+**Orientation.** Hold the phone however you like, upright or sideways. The phone app rotates with it, and the Mac (and the virtual webcam) shows the picture the same way, vertical when the phone is vertical. Two settings, on both devices, cover any mount:
+- **Follow phone orientation** turns this off, so the picture stays in the camera's native landscape.
+- **Rotate picture** (0° / 90° / 180° / 270°) adds an extra turn. On the Mac, the ⟳ button over the video adds 90° per click.
+
+Settings are remembered on the phone.
 
 ## How it works
 

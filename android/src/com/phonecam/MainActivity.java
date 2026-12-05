@@ -60,6 +60,7 @@ public final class MainActivity extends Activity implements CameraEngine.Listene
     private FrameLayout quickCard;
     private Ui.ControlPanel quickPanel, settingsPanel;
     private ScrollView settingsSheet;
+    private LinearLayout left, right;     // side rails in landscape, top/bottom bars in portrait
     private int openSection = -1;
 
     @Override protected void onCreate(Bundle b) {
@@ -85,15 +86,34 @@ public final class MainActivity extends Activity implements CameraEngine.Listene
     }
 
     private void onRotation() {
-        engine.setRotation(getDisplay().getRotation() == Surface.ROTATION_270 ? 180 : 0);
-        transformPreview();
+        engine.setDisplayRotation(getDisplay().getRotation() * 90);
+        fitPreview();
     }
 
-    /** View ↔ stream coordinates (the same flip both ways): undo the preview mirror and the 180° turn. */
+    /**
+     * The preview shows the stream turned clockwise by previewRotation (and mirrored for the front
+     * camera). These map a normalized point between the two.
+     */
     private float[] viewToStream(float x, float y) {
         if (state.optBoolean("mirror")) x = 1 - x;
-        if (getDisplay().getRotation() == Surface.ROTATION_270) { x = 1 - x; y = 1 - y; }
-        return new float[]{x, y};
+        switch (state.optInt("previewRotation")) {
+            case 90: return new float[]{y, 1 - x};
+            case 180: return new float[]{1 - x, 1 - y};
+            case 270: return new float[]{1 - y, x};
+            default: return new float[]{x, y};
+        }
+    }
+
+    private float[] streamToView(float x, float y) {
+        float[] v;
+        switch (state.optInt("previewRotation")) {
+            case 90: v = new float[]{1 - y, x}; break;
+            case 180: v = new float[]{1 - x, 1 - y}; break;
+            case 270: v = new float[]{y, 1 - x}; break;
+            default: v = new float[]{x, y};
+        }
+        if (state.optBoolean("mirror")) v[0] = 1 - v[0];
+        return v;
     }
 
     @Override protected void onResume() {
@@ -166,7 +186,7 @@ public final class MainActivity extends Activity implements CameraEngine.Listene
         root.addView(reticle, new FrameLayout.LayoutParams(0, 0));
 
         // Left rail: connection, measured exposure, stream format, dim.
-        LinearLayout left = rail(Gravity.START);
+        left = rail(Gravity.START);
         LinearLayout pill = new LinearLayout(this);
         pill.setGravity(Gravity.CENTER_VERTICAL);
         pill.setBackground(Ui.round(Ui.GLASS, 999));
@@ -193,7 +213,7 @@ public final class MainActivity extends Activity implements CameraEngine.Listene
         root.addView(left, new FrameLayout.LayoutParams(0, -1, Gravity.START));
 
         // Right rail: the things you reach for most.
-        LinearLayout right = rail(Gravity.END);
+        right = rail(Gravity.END);
         flipBtn = railButton(right, Ui.IconView.FLIP, v -> flipCamera());
         torchBtn = railButton(right, Ui.IconView.BOLT, v -> set("torch", !state.optJSONObject("settings").optBoolean("torch")));
         focusBtn = railButton(right, Ui.IconView.FLIP, v -> toggleFocusMode());
@@ -275,34 +295,50 @@ public final class MainActivity extends Activity implements CameraEngine.Listene
         return b;
     }
 
-    /** Fits the preview to the stream's aspect ratio, centered; the rails live in the side bars. */
+    /**
+     * Fits the preview to the stream's aspect ratio, centered. Landscape: controls in side rails.
+     * Portrait: the same rails become a top and a bottom bar.
+     */
     private void fitPreview() {
         int W = root.getWidth(), H = root.getHeight();
         if (W == 0 || H == 0) return;
+        boolean portrait = H > W;
         Size s = CameraEngine.parseSize(state.optString("preview", "1920x1080"));
-        float aspect = (float) s.getWidth() / s.getHeight();
+        float aspect = portrait ? (float) s.getHeight() / s.getWidth() : (float) s.getWidth() / s.getHeight();
         int pw = W, ph = Math.round(W / aspect);
         if (ph > H) { ph = H; pw = Math.round(H * aspect); }
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(pw, ph, Gravity.CENTER);
         preview.setLayoutParams(lp);
         reticle.setLayoutParams(new FrameLayout.LayoutParams(pw, ph, Gravity.CENTER));
-        int side = Math.max((W - pw) / 2, Ui.dp(76));
-        for (int i = 0; i < root.getChildCount(); i++) {
-            View v = root.getChildAt(i);
-            if (v instanceof LinearLayout && ((FrameLayout.LayoutParams) v.getLayoutParams()).height == -1)
-                v.setLayoutParams(new FrameLayout.LayoutParams(side, -1, ((FrameLayout.LayoutParams) v.getLayoutParams()).gravity));
+        int side = Math.max(((portrait ? H - ph : W - pw)) / 2, Ui.dp(76));
+        for (LinearLayout rail : new LinearLayout[]{left, right}) {
+            boolean first = rail == left;
+            rail.setOrientation(portrait ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+            rail.setLayoutParams(portrait
+                    ? new FrameLayout.LayoutParams(-1, side, first ? Gravity.TOP : Gravity.BOTTOM)
+                    : new FrameLayout.LayoutParams(side, -1, first ? Gravity.START : Gravity.END));
+            for (int i = 0; i < rail.getChildCount(); i++) {
+                View c = rail.getChildAt(i);
+                LinearLayout.LayoutParams clp = (LinearLayout.LayoutParams) c.getLayoutParams();
+                int gap = c instanceof Ui.IconView ? Ui.dp(9) : Ui.dp(6);
+                clp.setMargins(portrait ? gap : 0, portrait ? 0 : gap, portrait ? gap : 0, portrait ? 0 : gap);
+                if (!(c instanceof Ui.IconView)) clp.width = clp.height = LinearLayout.LayoutParams.WRAP_CONTENT;
+                c.setLayoutParams(clp);
+                if (c instanceof TextView) c.setPadding(0, 0, 0, 0);
+            }
         }
+        int bottomGap = (H - ph) / 2;
         FrameLayout.LayoutParams qb = (FrameLayout.LayoutParams) quickBar.getLayoutParams();
-        qb.bottomMargin = (H - ph) / 2 + Ui.dp(14);
+        qb.bottomMargin = bottomGap + Ui.dp(14);
         quickBar.setLayoutParams(qb);
         FrameLayout.LayoutParams qc = (FrameLayout.LayoutParams) quickCard.getLayoutParams();
         qc.bottomMargin = qb.bottomMargin + Ui.dp(54);
         qc.width = Math.min(Ui.dp(440), pw - Ui.dp(32));
         quickCard.setLayoutParams(qc);
-        FrameLayout.LayoutParams ss = (FrameLayout.LayoutParams) settingsSheet.getLayoutParams();
-        ss.width = Math.min(Ui.dp(380), (int) (W * 0.48f));
-        ss.topMargin = ss.bottomMargin = Ui.dp(10);
-        ss.rightMargin = side;
+        FrameLayout.LayoutParams ss = portrait
+                ? new FrameLayout.LayoutParams(-1, (int) (H * 0.62f), Gravity.BOTTOM)
+                : new FrameLayout.LayoutParams(Math.min(Ui.dp(380), (int) (W * 0.48f)), -1, Gravity.END);
+        ss.setMargins(Ui.dp(10), Ui.dp(10), portrait ? Ui.dp(10) : side, portrait ? side : Ui.dp(10));
         settingsSheet.setLayoutParams(ss);
         preview.post(this::transformPreview);
     }
@@ -339,7 +375,7 @@ public final class MainActivity extends Activity implements CameraEngine.Listene
     /** nx, ny are stream coordinates (what the Mac sends too). */
     private void focusAt(float nx, float ny) {
         engine.tapFocus(nx, ny);
-        float[] v = viewToStream(nx, ny);
+        float[] v = streamToView(nx, ny);
         reticle.show(v[0], v[1]);
     }
 
@@ -372,6 +408,7 @@ public final class MainActivity extends Activity implements CameraEngine.Listene
         openSection(-1);
         settingsSheet.setVisibility(show ? View.VISIBLE : View.GONE);
         settingsBtn.setActive(show);
+        quickBar.setVisibility(show ? View.GONE : View.VISIBLE);
         if (show) settingsSheet.setAlpha(0f);
         if (show) settingsSheet.animate().alpha(1f).setDuration(160).start();
     }

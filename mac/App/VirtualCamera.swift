@@ -13,7 +13,7 @@ final class VirtualCamera: ObservableObject {
     @Published var installMessage: String?
     @Published var installing = false
 
-    var rotate180 = false
+    var rotation = 0   // clockwise degrees to turn frames upright
     private var device: CMIODeviceID = 0
     private var sinkStream: CMIOStreamID = 0
     private var sourceStream: CMIOStreamID = 0
@@ -55,7 +55,12 @@ final class VirtualCamera: ObservableObject {
         CVPixelBufferPoolCreatePixelBuffer(nil, pool, &out)
         guard let out else { return nil }
         var img = CIImage(cvPixelBuffer: src)
-        if rotate180 { img = img.oriented(.down) }
+        switch rotation {
+        case 90: img = img.oriented(.right)
+        case 180: img = img.oriented(.down)
+        case 270: img = img.oriented(.left)
+        default: break
+        }
         let e = img.extent
         let s = min(outSize.width / e.width, outSize.height / e.height)
         img = img.transformed(by: CGAffineTransform(translationX: -e.minX, y: -e.minY))

@@ -74,7 +74,7 @@ final class CameraEngine {
     private ColorSpaceTransform lastCcm; // from auto white balance, reused for Kelvin mode
     private long lastLive;
     private int generation;              // invalidates callbacks from a camera we already closed
-    private int rotation;                // 0, or 180 when the phone is held the other way round
+    private int displayDegrees;          // how far the phone's screen is turned (0/90/180/270)
 
     CameraEngine(CameraManager mgr, Listener listener, JSONObject saved) {
         this.mgr = mgr;
@@ -93,8 +93,16 @@ final class CameraEngine {
 
     void setSink(Encoder.Sink s) { h.post(() -> { sink = s; if (device != null) configure(); }); }
 
-    /** The encoder always gets sensor-upright frames; the Mac turns them by this many degrees. */
-    void setRotation(int degrees) { h.post(() -> { if (rotation != degrees) { rotation = degrees; publish(); } }); }
+    /** The encoder always gets the sensor's native landscape frames; the Mac turns them upright. */
+    void setDisplayRotation(int degrees) { h.post(() -> { if (displayDegrees != degrees) { displayDegrees = degrees; publish(); } }); }
+
+    /** Clockwise turn that makes the sensor image upright for the way the phone is held. */
+    private int autoRotation() {
+        if (ch == null) return 0;
+        int sensor = ch.get(CameraCharacteristics.SENSOR_ORIENTATION);
+        boolean front = ch.get(CameraCharacteristics.LENS_FACING) == CameraMetadata.LENS_FACING_FRONT;
+        return front ? (sensor + displayDegrees) % 360 : (sensor - displayDegrees + 360) % 360;
+    }
 
     void requestKeyFrame() { h.post(() -> { if (encoder != null) encoder.requestKeyFrame(); }); }
 
@@ -147,7 +155,9 @@ final class CameraEngine {
         put(s, "settings", settings);
         put(s, "controls", controls);
         put(s, "preview", previewSize.getWidth() + "x" + previewSize.getHeight());
-        put(s, "rotation", rotation);
+        // What the phone screen shows (preview) vs. what goes to the Mac (+ the user's own turn).
+        put(s, "previewRotation", autoRotation());
+        put(s, "rotation", ((settings.optBoolean("autoRotate", true) ? autoRotation() : 0) + settings.optInt("turn", 0)) % 360);
         put(s, "mirror", ch != null && ch.get(CameraCharacteristics.LENS_FACING) == CameraMetadata.LENS_FACING_FRONT);
         try {
             listener.onState(new JSONObject(s.toString())); // snapshot: listeners read it on other threads
@@ -378,6 +388,9 @@ final class CameraEngine {
         if (hasEncoder(MediaFormat.MIMETYPE_VIDEO_HEVC)) codecs.put(opt("hevc", "HEVC"));
         c.put(choice("codec", "Codec", "Stream", "h264", codecs));
         c.put(slider("bitrate", "Bitrate", "Stream", 2, 80, 1, 16, "mbps", false));
+        c.put(toggle("autoRotate", "Follow phone orientation", "Stream", true));
+        c.put(choice("turn", "Rotate picture", "Stream", "0", new JSONArray()
+                .put(opt("0", "0°")).put(opt("90", "90°")).put(opt("180", "180°")).put(opt("270", "270°"))));
 
         // Focus
         int[] afModes = ch.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES);

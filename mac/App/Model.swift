@@ -77,7 +77,7 @@ final class Model: ObservableObject {
     @Published var settings: [String: Any] = [:]
     @Published var live: [String: Any] = [:]
     @Published var frontCamera = false
-    @Published var rotation = 0          // 180 when the phone is held upside down
+    @Published var rotation = 0          // clockwise turn that makes the picture upright (0/90/180/270)
     @Published var flipPreview = false
     @Published var videoSize = CGSize(width: 1920, height: 1080)
     @Published var fps = 0
@@ -136,11 +136,22 @@ final class Model: ObservableObject {
 
     /// `p` is where the user clicked, normalized to the picture as shown; the phone wants stream coordinates.
     func focus(at p: CGPoint) {
-        var x = p.x, y = p.y
-        if mirrored { x = 1 - x }
-        if rotation == 180 { x = 1 - x; y = 1 - y }
-        link.send(["tap": [Double(x), Double(y)]])
+        let x = mirrored ? 1 - p.x : p.x, y = p.y
+        let s: (CGFloat, CGFloat)
+        switch rotation {
+        case 90: s = (y, 1 - x)
+        case 180: s = (1 - x, 1 - y)
+        case 270: s = (1 - y, x)
+        default: s = (x, y)
+        }
+        link.send(["tap": [Double(s.0), Double(s.1)]])
     }
+
+    /// Turns the picture a further 90° clockwise (stored on the phone, so both sides agree).
+    func rotateClockwise() { set("turn", String(((Int(string("turn")) ?? 0) + 90) % 360)) }
+
+    /// Size of the picture as shown, i.e. after turning it upright.
+    var displaySize: CGSize { rotation % 180 == 0 ? videoSize : CGSize(width: videoSize.height, height: videoSize.width) }
 
     func string(_ key: String) -> String { settings[key].map { "\($0)" } ?? "" }
     func double(_ key: String) -> Double { (settings[key] as? NSNumber)?.doubleValue ?? Double(string(key)) ?? 0 }
@@ -153,7 +164,7 @@ final class Model: ObservableObject {
         if let c = state["controls"] as? [[String: Any]] { controls = c.compactMap(Control.init) }
         frontCamera = state["mirror"] as? Bool ?? false
         rotation = (state["rotation"] as? NSNumber)?.intValue ?? 0
-        camera.rotate180 = rotation == 180
+        camera.rotation = rotation
         guard let incoming = state["settings"] as? [String: Any] else { return }
         // Don't let a slightly stale echo yank a slider the user is dragging right now.
         let now = Date()

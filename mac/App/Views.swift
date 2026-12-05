@@ -63,10 +63,10 @@ struct Stage: View {
 
     var body: some View {
         GeometryReader { geo in
-            let rect = fitted(model.videoSize, in: geo.size)
+            let rect = fitted(model.displaySize, in: geo.size)
             ZStack(alignment: .topLeading) {
                 Color.black
-                VideoView(layer: model.display, mirrored: model.mirrored, rotated: model.rotation == 180)
+                VideoView(layer: model.display, mirrored: model.mirrored, rotation: model.rotation)
                     .frame(width: rect.width, height: rect.height)
                     .position(x: rect.midX, y: rect.midY)
                     .opacity(model.streaming ? 1 : 0)
@@ -79,14 +79,11 @@ struct Stage: View {
                     LiveReadout()
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                         .padding(18)
-                    Button { model.flipPreview.toggle() } label: {
-                        Image(systemName: "arrow.left.and.right.righttriangle.left.righttriangle.right")
-                            .font(.system(size: 13, weight: .medium))
-                            .padding(9)
-                            .background(.black.opacity(0.45), in: Circle())
+                    HStack(spacing: 8) {
+                        RoundButton(symbol: "rotate.right", help: "Rotate the picture 90° (here and in other apps)") { model.rotateClockwise() }
+                        RoundButton(symbol: "arrow.left.and.right.righttriangle.left.righttriangle.right",
+                                    help: "Mirror this preview (doesn't change what other apps see)") { model.flipPreview.toggle() }
                     }
-                    .buttonStyle(.plain)
-                    .help("Mirror this preview (doesn't change what other apps see)")
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                     .padding(.top, 40).padding(.trailing, 16)
                 }
@@ -102,32 +99,60 @@ struct Stage: View {
     }
 }
 
+struct RoundButton: View {
+    let symbol: String
+    let help: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .medium))
+                .frame(width: 32, height: 32)
+                .background(.black.opacity(0.45), in: Circle())
+        }
+        .buttonStyle(.plain)
+        .help(help)
+    }
+}
+
 struct VideoView: NSViewRepresentable {
     let layer: AVSampleBufferDisplayLayer
     let mirrored: Bool
-    let rotated: Bool
+    let rotation: Int
 
-    func makeNSView(context: Context) -> NSView {
+    func makeNSView(context: Context) -> LayerHost {
         let v = LayerHost()
         v.wantsLayer = true
         v.layer?.addSublayer(layer)
+        v.video = layer
         return v
     }
 
-    func updateNSView(_ v: NSView, context: Context) {
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        layer.frame = v.bounds
-        layer.setAffineTransform(CGAffineTransform(scaleX: mirrored != rotated ? -1 : 1, y: rotated ? -1 : 1))
-        CATransaction.commit()
+    func updateNSView(_ v: LayerHost, context: Context) {
+        v.rotation = rotation
+        v.mirrored = mirrored
+        v.needsLayout = true
     }
 
+    /// Turns the video layer upright: bounds take the sensor's shape, the transform rotates it into the view.
     final class LayerHost: NSView {
+        weak var video: CALayer?
+        var rotation = 0
+        var mirrored = false
+
         override func layout() {
             super.layout()
+            guard let video else { return }
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            layer?.sublayers?.forEach { $0.frame = bounds }
+            let sideways = rotation % 180 != 0
+            video.setAffineTransform(.identity)
+            video.bounds = CGRect(x: 0, y: 0, width: sideways ? bounds.height : bounds.width, height: sideways ? bounds.width : bounds.height)
+            video.position = CGPoint(x: bounds.midX, y: bounds.midY)
+            // Layer space is y-up, so a clockwise turn is a negative angle. Mirror happens on screen, after turning.
+            video.setAffineTransform(CGAffineTransform(rotationAngle: -CGFloat(rotation) * .pi / 180)
+                .concatenating(CGAffineTransform(scaleX: mirrored ? -1 : 1, y: 1)))
             CATransaction.commit()
         }
     }
