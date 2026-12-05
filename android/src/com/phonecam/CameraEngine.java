@@ -124,6 +124,7 @@ final class CameraEngine {
         // Switching to manual starts from what auto was doing, so the picture doesn't jump.
         if (!oldAe.equals("manual") && "manual".equals(settings.optString("ae")) && !patch.has("iso")) seedManualExposure();
         if (!oldAwb.equals("0") && "0".equals(settings.optString("awb")) && !patch.has("kelvin")) put(settings, "kelvin", 5000);
+        if (ch == null) return; // camera not opened yet: open() picks these settings up
         if (reopen) { focusPoint = null; closeCamera(); open(); return; }
         refreshControls();
         if (reconfigure && device != null) configure();
