@@ -58,7 +58,8 @@ When the phone isn't connected, the PhoneCam camera shows a *"Waiting for your p
 
 | | |
 |---|---|
-| Tap the picture | Focus and meter there (clicking the video on the Mac does the same) |
+| Tap the picture | Focus and meter there and hold it, which switches Focus to *Tap to focus* (clicking the video on the Mac does the same). Pick *Continuous* to go back. |
+| Flip button | Switch between the main back and front lenses. Other lenses, such as the ultra-wide, are in settings. Lenses marked *fixed focus* have no autofocus. |
 | **AF / MF** button | Switch between autofocus and manual focus |
 | Bottom chips | Focus, Exposure, WB and Zoom, Pro-mode style |
 | Sliders button | All settings |

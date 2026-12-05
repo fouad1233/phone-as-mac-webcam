@@ -80,6 +80,7 @@ final class CameraEngine {
         this.mgr = mgr;
         this.listener = listener;
         for (Iterator<String> it = saved.keys(); it.hasNext(); ) { String k = it.next(); put(settings, k, saved.opt(k)); }
+        unlock();
         HandlerThread t = new HandlerThread("camera");
         t.start();
         h = new Handler(t.getLooper());
@@ -111,6 +112,14 @@ final class CameraEngine {
     void tapFocus(float nx, float ny) {
         h.post(() -> {
             focusPoint = new float[]{nx, ny};
+            // Continuous AF ignores triggers once settled, and (on the A21s at least) its regions too, so a tap
+            // would never focus there. Like the Samsung camera, a tap focuses on the spot and holds: switch to
+            // single AF, shown on both UIs; choosing Continuous again resumes it.
+            if (settings.optInt("af", -1) == CameraMetadata.CONTROL_AF_MODE_CONTINUOUS_VIDEO && ch != null
+                    && contains(ch.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES), CameraMetadata.CONTROL_AF_MODE_AUTO)) {
+                put(settings, "af", String.valueOf(CameraMetadata.CONTROL_AF_MODE_AUTO));
+                publish();
+            }
             if (session != null) repeat(true);
         });
     }
@@ -133,12 +142,17 @@ final class CameraEngine {
         if (!oldAe.equals("manual") && "manual".equals(settings.optString("ae")) && !patch.has("iso")) seedManualExposure();
         if (!oldAwb.equals("0") && "0".equals(settings.optString("awb")) && !patch.has("kelvin")) put(settings, "kelvin", 5000);
         if (ch == null) return; // camera not opened yet: open() picks these settings up
-        if (reopen) { focusPoint = null; closeCamera(); open(); return; }
+        // A fixed-focus lens forces focus to "0"; without this, switching back would leave AF off (manual).
+        if (reopen) { focusPoint = null; unlock(); if (!patch.has("af")) settings.remove("af"); closeCamera(); open(); return; }
         refreshControls();
         if (reconfigure && device != null) configure();
         else if (session != null) repeat(false);
         publish();
     }
+
+    /** AE/AWB locks hold what the camera saw when locked; on a fresh start or another lens they would freeze
+     *  its start-up guess (e.g. an orange white balance), so they don't carry over. */
+    private void unlock() { put(settings, "aeLock", false); put(settings, "awbLock", false); }
 
     private TotalCaptureResult lastResult;
 
@@ -238,7 +252,7 @@ final class CameraEngine {
                 @Override public void onConfigured(CameraCaptureSession s) {
                     if (gen != generation || device == null) { s.close(); return; }
                     session = s;
-                    repeat(false);
+                    repeat(true); // in tap-to-focus mode, focus once on start (center, or the last tap)
                 }
                 @Override public void onConfigureFailed(CameraCaptureSession s) {
                     listener.onError("This camera can't stream " + settings.optString("size") + " @ " + settings.optString("fps") + " fps");
@@ -258,18 +272,13 @@ final class CameraEngine {
             b.addTarget(previewSurface);
             if (encoder != null) b.addTarget(encoder.surface);
             fill(b);
+            boolean scan = tapped && settings.optInt("af", -1) == CameraMetadata.CONTROL_AF_MODE_AUTO;
             session.setRepeatingRequest(b.build(), resultCallback, h);
-            if (tapped && focusPoint != null) {
-                int af = settings.optInt("af", -1);
-                if (af == CameraMetadata.CONTROL_AF_MODE_AUTO || af == CameraMetadata.CONTROL_AF_MODE_CONTINUOUS_VIDEO) {
-                    // Cancel then (for single AF) trigger: continuous AF rescans the new region on cancel.
-                    b.set(CaptureRequest.CONTROL_AF_TRIGGER, CameraMetadata.CONTROL_AF_TRIGGER_CANCEL);
-                    session.capture(b.build(), null, h);
-                    if (af == CameraMetadata.CONTROL_AF_MODE_AUTO) {
-                        b.set(CaptureRequest.CONTROL_AF_TRIGGER, CameraMetadata.CONTROL_AF_TRIGGER_START);
-                        session.capture(b.build(), null, h);
-                    }
-                }
+            if (scan) {
+                b.set(CaptureRequest.CONTROL_AF_TRIGGER, CameraMetadata.CONTROL_AF_TRIGGER_CANCEL);
+                session.capture(b.build(), null, h);
+                b.set(CaptureRequest.CONTROL_AF_TRIGGER, CameraMetadata.CONTROL_AF_TRIGGER_START);
+                session.capture(b.build(), null, h);
             }
         } catch (CameraAccessException | IllegalStateException | IllegalArgumentException e) {
             Log.w(TAG, "repeat", e);
@@ -528,7 +537,8 @@ final class CameraEngine {
             SizeF sensor = c.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE);
             if (fl == null || fl.length == 0 || sensor == null) return side + " " + id;
             double eq = fl[0] * 43.27 / Math.hypot(sensor.getWidth(), sensor.getHeight());
-            return side + " · " + Math.round(eq) + " mm";
+            Float minFocus = c.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE);
+            return side + " · " + Math.round(eq) + " mm" + (minFocus == null || minFocus == 0 ? " · fixed focus" : "");
         } catch (Exception e) {
             return "Camera " + id;
         }

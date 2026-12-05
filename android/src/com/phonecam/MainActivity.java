@@ -384,8 +384,13 @@ public final class MainActivity extends Activity implements CameraEngine.Listene
         if (cam == null) return;
         JSONArray o = cam.optJSONArray("options");
         String cur = state.optJSONObject("settings").optString("camera");
+        // Like the Samsung camera: flip goes to the first lens on the other side (its main lens), not to the
+        // next lens in the list, which lands on the fixed-focus ultra-wide. Other lenses are in settings.
+        boolean front = false;
         for (int i = 0; i < o.length(); i++)
-            if (o.optJSONObject(i).optString("v").equals(cur)) { set("camera", o.optJSONObject((i + 1) % o.length()).optString("v")); return; }
+            if (o.optJSONObject(i).optString("v").equals(cur)) front = o.optJSONObject(i).optString("l").startsWith("Front");
+        for (int i = 0; i < o.length(); i++)
+            if (o.optJSONObject(i).optString("l").startsWith("Front") != front) { set("camera", o.optJSONObject(i).optString("v")); return; }
     }
 
     private void toggleFocusMode() {
@@ -497,6 +502,7 @@ public final class MainActivity extends Activity implements CameraEngine.Listene
                 JSONObject af = Ui.find(controls, "af"), f = Ui.find(controls, "focus");
                 if (af == null) return null;
                 if ("0".equals(s.optString("af")) && f != null) return Ui.format(f, s.optDouble("focus"));
+                if (!hasOption(af, "1") && !hasOption(af, "3")) return "Fixed";
                 return "1".equals(s.optString("af")) ? "Tap" : "Auto";
             }
             case 1: {
