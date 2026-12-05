@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PhoneCam: your Android phone as a Mac webcam, over USB-C</title>
+<meta name="description" content="Free, open-source app that turns an Android phone into a low-delay USB-C webcam for your Mac, with full manual camera control (focus, exposure, white balance) from the phone or the Mac. Works with Zoom, Meet, OBS, Python and Unity.">
+<meta property="og:title" content="PhoneCam: your Android phone as a Mac webcam">
+<meta property="og:description" content="Wired, low-delay, full manual control. Free and open source.">
+<meta property="og:image" content="https://fouad1233.github.io/phone-as-mac-webcam/img/social.jpg">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/favicon.png">
+<style>
+  :root {
+    --ink: #121110; --ink-2: #1b1917; --line: #2c2925; --fg: #f3eee6; --mute: #a39b90;
+    --amber: #ffb938; --amber-ink: #241a06; --good: #7bd88f;
+    --serif: ui-serif, "New York", Georgia, serif;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--ink); color: var(--fg); font: 17px/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
+  a { color: var(--amber); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 28px; }
+
+  nav { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; }
+  nav .brand { display: flex; align-items: center; gap: 10px; color: var(--fg); font-weight: 650; letter-spacing: -.01em; }
+  nav .brand img { width: 30px; height: 30px; }
+  nav .links { display: flex; gap: 26px; font-size: 15px; }
+  nav .links a { color: var(--mute); }
+  nav .links a:hover { color: var(--fg); text-decoration: none; }
+
+  header { padding: 64px 0 40px; background: radial-gradient(900px 420px at 30% 0%, rgba(255,185,56,.13), transparent 70%); }
+  .eyebrow { font: 600 13px/1 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--amber); }
+  h1 { font: 500 clamp(40px, 6vw, 68px)/1.04 var(--serif); letter-spacing: -.02em; margin: 18px 0 20px; max-width: 14ch; }
+  h1 em { font-style: italic; color: var(--amber); }
+  .lede { font-size: 20px; color: #d8d0c5; max-width: 40ch; margin: 0 0 34px; }
+  .cta { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+  .btn { display: inline-flex; align-items: center; gap: 10px; padding: 14px 22px; border-radius: 12px; font-weight: 600; font-size: 16px; border: 1px solid var(--line); color: var(--fg); background: var(--ink-2); }
+  .btn:hover { text-decoration: none; border-color: #4a443d; }
+  .btn.primary { background: var(--amber); color: var(--amber-ink); border-color: var(--amber); }
+  .btn.primary:hover { background: #ffc65c; }
+  .btn small { font-weight: 500; opacity: .7; }
+  .fine { margin-top: 16px; color: var(--mute); font-size: 14px; }
+  .hero-shot { margin: 56px auto 0; display: block; width: 100%; max-width: 1200px; border-radius: 18px; }
+
+  section { padding: 84px 0; border-top: 1px solid var(--line); }
+  h2 { font: 500 clamp(30px, 4vw, 42px)/1.1 var(--serif); letter-spacing: -.015em; margin: 12px 0 18px; }
+  .sub { color: var(--mute); max-width: 56ch; margin: 0 0 44px; }
+
+  .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  .feature { background: var(--ink); padding: 28px 26px 30px; }
+  .feature h3 { margin: 0 0 8px; font-size: 18px; font-weight: 650; }
+  .feature p { margin: 0; color: var(--mute); font-size: 15.5px; }
+  .feature .num { font: 500 34px/1 var(--serif); color: var(--amber); margin-bottom: 14px; }
+
+  .steps { counter-reset: s; display: grid; gap: 18px; padding: 0; margin: 0; list-style: none; }
+  .steps li { counter-increment: s; display: grid; grid-template-columns: 52px 1fr; gap: 6px 18px; padding: 24px; background: var(--ink-2); border: 1px solid var(--line); border-radius: 14px; }
+  .steps li::before { content: counter(s); grid-row: span 2; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--amber); color: var(--amber-ink); font-weight: 700; }
+  .steps li > b { font-size: 18px; }
+  .steps span b { color: var(--fg); font-weight: 600; }
+  .steps span { color: var(--mute); font-size: 15.5px; }
+  code, pre { font-family: var(--mono); font-size: 14px; }
+  :not(pre) > code { background: #26231f; padding: 2px 6px; border-radius: 6px; color: #f0e6d8; }
+
+  .gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; align-items: start; }
+  .gallery figure { margin: 0; }
+  .gallery img { width: 100%; border-radius: 26px; border: 6px solid #0b0b0b; box-shadow: 0 0 0 1px #38342f, 0 24px 60px rgba(0,0,0,.5); }
+  .gallery figcaption { margin-top: 14px; color: var(--mute); font-size: 15px; }
+  .gallery figcaption b { color: var(--fg); font-weight: 600; }
+  .mac-shot { width: 100%; border-radius: 14px; box-shadow: 0 0 0 1px #38342f, 0 30px 80px rgba(0,0,0,.55); margin-top: 8px; }
+
+  .code-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+  .code-card { background: var(--ink-2); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .code-card h3 { margin: 0; padding: 14px 18px; font-size: 14px; font-weight: 600; color: var(--mute); border-bottom: 1px solid var(--line); }
+  .code-card pre { margin: 0; padding: 18px; overflow-x: auto; line-height: 1.55; color: #e9e1d4; }
+  .k { color: var(--amber); } .s { color: var(--good); } .c { color: #7d756b; }
+
+  .faq details { border-bottom: 1px solid var(--line); padding: 18px 0; }
+  .faq summary { cursor: pointer; font-weight: 600; font-size: 18px; list-style: none; display: flex; justify-content: space-between; gap: 20px; }
+  .faq summary::after { content: "+"; color: var(--amber); font-weight: 400; font-size: 24px; line-height: 1; }
+  .faq details[open] summary::after { content: "–"; }
+  .faq details p { color: var(--mute); margin: 12px 0 0; max-width: 70ch; }
+
+  footer { padding: 40px 0 60px; border-top: 1px solid var(--line); color: var(--mute); font-size: 14px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+
+  @media (max-width: 860px) {
+    .features, .gallery, .code-grid { grid-template-columns: 1fr; }
+    .gallery { max-width: 380px; margin: 0 auto; }
+    nav .links a:not(:last-child) { display: none; }
+    section { padding: 64px 0; }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <nav>
+    <a class="brand" href="#"><img src="img/icon.png" alt="">PhoneCam</a>
+    <div class="links">
+      <a href="#features">Features</a>
+      <a href="#install">Install</a>
+      <a href="#code">Python &amp; Unity</a>
+      <a href="https://github.com/fouad1233/phone-as-mac-webcam">GitHub</a>
+    </div>
+  </nav>
+</div>
+
+<header>
+  <div class="wrap">
+    <div class="eyebrow">Free · open source · macOS + Android</div>
+    <h1>Your phone is a <em>better webcam</em> than your Mac's.</h1>
+    <p class="lede">PhoneCam turns an Android phone into a USB-C webcam for your Mac, with low delay and every camera control you'd find in a Pro mode, on both screens.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/fouad1233/phone-as-mac-webcam/releases/latest/download/PhoneCam-mac.zip">Download for Mac <small>9 MB</small></a>
+      <a class="btn" href="https://github.com/fouad1233/phone-as-mac-webcam/releases/latest/download/PhoneCam.apk">Android app <small>50 KB</small></a>
+    </div>
+    <p class="fine">macOS 13 or later · Android 11 or later · tested on a Galaxy A21s. The Mac app installs the phone app for you.</p>
+    <img class="hero-shot" src="img/hero.jpg" alt="PhoneCam on a Mac, with the same picture live on a Samsung phone">
+  </div>
+</header>
+
+<section id="features">
+  <div class="wrap">
+    <div class="eyebrow">Why PhoneCam</div>
+    <h2>A real camera, wired in.</h2>
+    <p class="sub">No Wi-Fi drops and no cloud. The video goes straight from the phone's hardware encoder through the cable to the Mac's hardware decoder.</p>
+    <div class="features">
+      <div class="feature"><div class="num">~95 ms</div><h3>Low delay</h3><p>From the sensor to your screen on a Galaxy A21s. Most of that is the phone's own camera pipeline, so newer phones are faster.</p></div>
+      <div class="feature"><div class="num">4K</div><h3>Full resolution</h3><p>Up to what your camera can do, in H.264 or HEVC, at the frame rates your camera offers and up to 80 Mbps.</p></div>
+      <div class="feature"><div class="num">AF off</div><h3>Manual everything</h3><p>Manual focus with a distance slider, tap to focus, exposure, ISO and shutter, white balance in Kelvin, zoom, torch and stabilization.</p></div>
+      <div class="feature"><div class="num">2 screens</div><h3>Both stay in sync</h3><p>The phone shows the camera full screen, like the Samsung camera. Change a setting on either device and the other one updates instantly.</p></div>
+      <div class="feature"><div class="num">Any app</div><h3>Works everywhere</h3><p>Zoom, Meet, Teams, FaceTime and OBS through a virtual camera. Python (OpenCV) and Unity too.</p></div>
+      <div class="feature"><div class="num">50 KB</div><h3>Tiny and native</h3><p>A 50 KB Android app and a small Swift Mac app. No Electron, no accounts, no ads, no tracking.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="look">
+  <div class="wrap">
+    <div class="eyebrow">On the phone</div>
+    <h2>Feels like the camera app you already know.</h2>
+    <p class="sub">A full-screen viewfinder with Pro-mode chips. Hold the phone upright or sideways, and the Mac turns the picture to match.</p>
+    <div class="gallery">
+      <figure><img src="img/phone.jpg" alt="Phone viewfinder" loading="lazy"><figcaption><b>Viewfinder.</b> Live ISO, shutter and connection at a glance. Tap to focus.</figcaption></figure>
+      <figure><img src="img/phone-focus.jpg" alt="Focus mode chips" loading="lazy"><figcaption><b>Quick controls.</b> Focus, exposure, white balance and zoom, one tap away.</figcaption></figure>
+      <figure><img src="img/phone-settings.jpg" alt="Camera settings sheet" loading="lazy"><figcaption><b>Every setting.</b> Only the ones your phone's camera actually supports.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow">On the Mac</div>
+    <h2>The same controls, with a keyboard nearby.</h2>
+    <p class="sub">Click the video to focus there. Rotate or mirror with one click. The status line shows resolution, bitrate and the measured delay.</p>
+    <img class="mac-shot" src="img/mac.jpg" alt="PhoneCam Mac app window" loading="lazy">
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <div class="eyebrow">Install</div>
+    <h2>Ready in two minutes.</h2>
+    <p class="sub">You only need a USB cable that carries data.</p>
+    <ol class="steps">
+      <li><b>Get the Mac app</b><span><a href="https://github.com/fouad1233/phone-as-mac-webcam/releases/latest/download/PhoneCam-mac.zip">Download PhoneCam-mac.zip</a>, unzip it and move <b>PhoneCam</b> into Applications. The first time, right-click it and choose <b>Open</b> (it isn't notarized by Apple).</span></li>
+      <li><b>Turn on USB debugging on the phone</b><span>Settings → About phone → Software information → tap <b>Build number</b> 7 times. Then Settings → Developer options → <b>USB debugging</b>.</span></li>
+      <li><b>Plug in and allow</b><span>Open PhoneCam on the Mac and connect the phone. Tap <b>Allow</b> on the phone and tick <i>Always allow from this computer</i>. PhoneCam installs and opens the phone app by itself.</span></li>
+      <li><b>Use it in other apps</b><span>Install <a href="https://obsproject.com">OBS</a>, click <b>Start Virtual Camera</b> once, and allow it under System Settings → General → Login Items &amp; Extensions → Camera Extensions. Then choose <b>OBS Virtual Camera</b> in Zoom, Meet, Python or Unity. OBS doesn't need to stay open.</span></li>
+    </ol>
+  </div>
+</section>
+
+<section id="code">
+  <div class="wrap">
+    <div class="eyebrow">For developers</div>
+    <h2>Python and Unity see it as a webcam.</h2>
+    <p class="sub">Keep PhoneCam open on the Mac. A ready-made <a href="https://github.com/fouad1233/phone-as-mac-webcam/blob/main/examples/opencv_preview.py">OpenCV preview</a> finds the camera for you, because OpenCV numbers cameras differently from macOS.</p>
+    <div class="code-grid">
+      <div class="code-card"><h3>Python · OpenCV</h3><pre><span class="k">import</span> cv2
+<span class="c"># find_camera() is in examples/opencv_preview.py</span>
+index, name = find_camera()
+cap = cv2.VideoCapture(index, cv2.CAP_AVFOUNDATION)
+ok, frame = cap.read()   <span class="c"># 1920×1080 BGR</span></pre></div>
+      <div class="code-card"><h3>Unity · C#</h3><pre><span class="k">var</span> cam = <span class="k">new</span> WebCamTexture(<span class="s">"OBS Virtual Camera"</span>, 1920, 1080, 30);
+GetComponent&lt;Renderer&gt;().material.mainTexture = cam;
+cam.Play();</pre></div>
+    </div>
+  </div>
+</section>
+
+<section class="faq">
+  <div class="wrap">
+    <div class="eyebrow">Questions</div>
+    <h2>Good to know</h2>
+    <details><summary>Which phones work?</summary><p>Android 11 or later with a working USB connection. It's developed on a Samsung Galaxy A21s and aimed at newer Galaxy phones too. Each phone gets exactly the controls its camera supports. For example, manual ISO and shutter appear only on phones that allow them.</p></details>
+    <details><summary>Why is there an extra "PhoneCam" camera option?</summary><p>macOS only loads camera extensions signed with a paid Apple developer account. Without one, use OBS Virtual Camera (free, no system changes). PhoneCam's own camera is there for anyone who builds it with a developer ID; the <a href="https://github.com/fouad1233/phone-as-mac-webcam#option-b-phonecams-own-camera-phonecam-in-the-camera-list">README</a> explains how.</p></details>
+    <details><summary>Does it work over Wi-Fi?</summary><p>No, on purpose. The cable keeps the delay low and steady, and it charges the phone while you stream.</p></details>
+    <details><summary>The picture freezes when the phone screen turns off.</summary><p>Android stops the camera for apps in the background. Keep PhoneCam open and use the moon button to dim the screen instead. The phone keeps streaming.</p></details>
+    <details><summary>Is it really free?</summary><p>Yes. All the code is on <a href="https://github.com/fouad1233/phone-as-mac-webcam">GitHub</a>, and you can build both apps yourself in seconds without Xcode projects or Gradle.</p></details>
+  </div>
+</section>
+
+<div class="wrap">
+  <footer>
+    <span>PhoneCam: made for Macs that deserve a better camera.</span>
+    <span><a href="https://github.com/fouad1233/phone-as-mac-webcam">Source</a> · <a href="https://github.com/fouad1233/phone-as-mac-webcam/releases">Releases</a> · <a href="https://github.com/fouad1233/phone-as-mac-webcam/issues">Report a problem</a></span>
+  </footer>
+</div>
+
+</body>
+</html>

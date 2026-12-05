@@ -2,6 +2,10 @@
 
 Use your Android phone as a **USB webcam for your Mac**: full resolution, low delay, and full control of the camera from either device.
 
+**[Website](https://fouad1233.github.io/phone-as-mac-webcam/) · [Download](../../releases/latest)**
+
+![PhoneCam on a Mac, with the same picture live on the phone](docs/img/hero.jpg)
+
 - **USB-C only.** Video goes over the cable (through `adb`), not Wi-Fi.
 - **Hardware all the way.** The camera feeds the phone's H.264/HEVC encoder directly, and the Mac decodes with VideoToolbox. On a Galaxy A21s the delay from the sensor to a decoded frame is about 80–95 ms. Most of that is the phone's own camera pipeline, measured below.
 - **The phone shows the camera full screen**, like the Samsung camera app, while the Mac shows the same picture.
@@ -14,6 +18,14 @@ Use your Android phone as a **USB webcam for your Mac**: full resolution, low de
 
   The phone reports what its camera supports, so each phone gets exactly its own set of controls.
 - **Small.** The APK is about 50 KB. The Mac app is about 1 MB, plus 7 MB if `adb` is bundled. No Electron, no React Native, no Gradle.
+
+## Screenshots
+
+| Viewfinder | Quick controls | All settings |
+|:---:|:---:|:---:|
+| <img src="docs/img/phone.jpg" width="240" alt="Phone viewfinder"> | <img src="docs/img/phone-focus.jpg" width="240" alt="Focus chips"> | <img src="docs/img/phone-settings.jpg" width="240" alt="Settings sheet"> |
+
+![The Mac app](docs/img/mac.jpg)
 
 ## Install
 
