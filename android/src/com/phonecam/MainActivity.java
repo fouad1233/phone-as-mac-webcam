@@ -9,6 +9,7 @@ import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.SurfaceTexture;
 import android.hardware.camera2.CameraManager;
+import android.hardware.display.DisplayManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -72,6 +73,25 @@ public final class MainActivity extends Activity implements CameraEngine.Listene
         streamer = new Streamer(this);
         streamer.start();
         ui.post(this::tick);
+        // A 180° turn (landscape ↔ reverse landscape) doesn't change the configuration, so watch the display.
+        ((DisplayManager) getSystemService(DISPLAY_SERVICE)).registerDisplayListener(new DisplayManager.DisplayListener() {
+            @Override public void onDisplayChanged(int id) { onRotation(); }
+            @Override public void onDisplayAdded(int id) { }
+            @Override public void onDisplayRemoved(int id) { }
+        }, ui);
+        onRotation();
+    }
+
+    private void onRotation() {
+        engine.setRotation(getDisplay().getRotation() == Surface.ROTATION_270 ? 180 : 0);
+        transformPreview();
+    }
+
+    /** View ↔ stream coordinates (the same flip both ways): undo the preview mirror and the 180° turn. */
+    private float[] viewToStream(float x, float y) {
+        if (state.optBoolean("mirror")) x = 1 - x;
+        if (getDisplay().getRotation() == Surface.ROTATION_270) { x = 1 - x; y = 1 - y; }
+        return new float[]{x, y};
     }
 
     @Override protected void onResume() {
@@ -134,9 +154,8 @@ public final class MainActivity extends Activity implements CameraEngine.Listene
         preview.setOnTouchListener((v, e) -> {
             if (e.getAction() != MotionEvent.ACTION_UP) return true;
             if (closeOverlays()) return true;
-            float nx = e.getX() / v.getWidth(), ny = e.getY() / v.getHeight();
-            if (state.optBoolean("mirror")) nx = 1 - nx; // the front preview is mirrored, the stream isn't
-            focusAt(nx, ny);
+            float[] p = viewToStream(e.getX() / v.getWidth(), e.getY() / v.getHeight());
+            focusAt(p[0], p[1]);
             return true;
         });
         root.addView(preview, new FrameLayout.LayoutParams(0, 0));
@@ -315,9 +334,11 @@ public final class MainActivity extends Activity implements CameraEngine.Listene
         engine.apply(patch);
     }
 
+    /** nx, ny are stream coordinates (what the Mac sends too). */
     private void focusAt(float nx, float ny) {
         engine.tapFocus(nx, ny);
-        reticle.show(state.optBoolean("mirror") ? 1 - nx : nx, ny);
+        float[] v = viewToStream(nx, ny);
+        reticle.show(v[0], v[1]);
     }
 
     private void flipCamera() {

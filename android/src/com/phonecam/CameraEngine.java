@@ -74,6 +74,7 @@ final class CameraEngine {
     private ColorSpaceTransform lastCcm; // from auto white balance, reused for Kelvin mode
     private long lastLive;
     private int generation;              // invalidates callbacks from a camera we already closed
+    private int rotation;                // 0, or 180 when the phone is held the other way round
 
     CameraEngine(CameraManager mgr, Listener listener) {
         this.mgr = mgr;
@@ -90,6 +91,9 @@ final class CameraEngine {
     void stop() { h.post(() -> { closeCamera(); tex = null; }); }
 
     void setSink(Encoder.Sink s) { h.post(() -> { sink = s; if (device != null) configure(); }); }
+
+    /** The encoder always gets sensor-upright frames; the Mac turns them by this many degrees. */
+    void setRotation(int degrees) { h.post(() -> { if (rotation != degrees) { rotation = degrees; publish(); } }); }
 
     void requestKeyFrame() { h.post(() -> { if (encoder != null) encoder.requestKeyFrame(); }); }
 
@@ -141,6 +145,7 @@ final class CameraEngine {
         put(s, "settings", settings);
         put(s, "controls", controls);
         put(s, "preview", previewSize.getWidth() + "x" + previewSize.getHeight());
+        put(s, "rotation", rotation);
         put(s, "mirror", ch != null && ch.get(CameraCharacteristics.LENS_FACING) == CameraMetadata.LENS_FACING_FRONT);
         try {
             listener.onState(new JSONObject(s.toString())); // snapshot: listeners read it on other threads
