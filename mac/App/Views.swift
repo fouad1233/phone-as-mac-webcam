@@ -239,6 +239,8 @@ struct Sidebar: View {
                 .padding(.top, 34)
                 .padding(.bottom, 4)
 
+                VirtualCameraCard(camera: model.camera)
+
                 ForEach(groups, id: \.self) { group in
                     let items = model.controls.filter { $0.group == group && $0.visible(model.settings) }
                     if !items.isEmpty {
@@ -249,6 +251,8 @@ struct Sidebar: View {
                                 .foregroundStyle(Color.amber)
                             ForEach(items) { ControlRow(control: $0) }
                         }
+                        .disabled(!model.streaming)
+                        .opacity(model.streaming ? 1 : 0.5)
                         .padding(14)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(Color.card, in: RoundedRectangle(cornerRadius: 14))
@@ -260,8 +264,6 @@ struct Sidebar: View {
         }
         .scrollIndicators(.never)
         .background(Color.panel)
-        .disabled(!model.streaming)
-        .opacity(model.streaming ? 1 : 0.55)
     }
 
     private var groups: [String] {
@@ -319,5 +321,38 @@ private struct PickerStyleFor: ViewModifier {
     let segmented: Bool
     func body(content: Content) -> some View {
         if segmented { content.pickerStyle(.segmented) } else { content.pickerStyle(.menu) }
+    }
+}
+
+/// Where the picture goes besides this window: the virtual webcam other apps can choose.
+struct VirtualCameraCard: View {
+    @ObservedObject var camera: VirtualCamera
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Circle().fill(camera.target != nil ? Color.live : Color.paper.opacity(0.3)).frame(width: 8, height: 8)
+                Text("Webcam for other apps").font(.system(size: 13, weight: .semibold))
+            }
+            if let target = camera.target {
+                Text("Choose “\(target)” as the camera in Zoom, Meet, Teams, FaceTime or OBS.")
+                    .font(.system(size: 12)).foregroundStyle(.secondary)
+            } else {
+                Text("Install the PhoneCam camera so video apps can use your phone. (Already have OBS? Approve its Virtual Camera in System Settings → Camera Extensions and PhoneCam uses it automatically.)")
+                    .font(.system(size: 12)).foregroundStyle(.secondary)
+            }
+            if camera.target != VirtualCamera.ownName {
+                Button(camera.installing ? "Installing…" : "Install PhoneCam camera") { camera.install() }
+                    .disabled(camera.installing)
+                    .controlSize(.small)
+            }
+            if let msg = camera.installMessage {
+                Text(msg).font(.system(size: 11.5)).foregroundStyle(Color.amber).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.card, in: RoundedRectangle(cornerRadius: 14))
     }
 }

@@ -84,8 +84,7 @@ final class Model: ObservableObject {
     @Published var mbps = 0.0
 
     let display = AVSampleBufferDisplayLayer()
-    /// Every decoded frame also goes here (the virtual camera).
-    var frameSink: ((CVPixelBuffer) -> Void)?
+    let camera = VirtualCamera()
 
     private let link = Link()
     private let decoder = Decoder()
@@ -140,6 +139,7 @@ final class Model: ObservableObject {
         if let c = state["controls"] as? [[String: Any]] { controls = c.compactMap(Control.init) }
         frontCamera = state["mirror"] as? Bool ?? false
         rotation = (state["rotation"] as? NSNumber)?.intValue ?? 0
+        camera.rotate180 = rotation == 180
         guard let incoming = state["settings"] as? [String: Any] else { return }
         // Don't let a slightly stale echo yank a slider the user is dragging right now.
         let now = Date()
@@ -150,7 +150,7 @@ final class Model: ObservableObject {
 
     private func show(_ image: CVPixelBuffer) {
         counterLock.lock(); frameCount += 1; counterLock.unlock()
-        frameSink?(image)
+        camera.send(image)
         let size = CGSize(width: CVPixelBufferGetWidth(image), height: CVPixelBufferGetHeight(image))
         if size != videoSize { DispatchQueue.main.async { self.videoSize = size } }
         var format: CMVideoFormatDescription?
