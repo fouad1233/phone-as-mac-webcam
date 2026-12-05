@@ -54,6 +54,28 @@ macOS only loads camera extensions that are signed by a paid Apple developer acc
 
 When the phone isn't connected, the PhoneCam camera shows a *"Waiting for your phone"* card instead of a frozen picture.
 
+## Use it in Python or Unity
+
+Both see the virtual camera like any webcam. Keep PhoneCam open on the Mac.
+
+**Python (OpenCV):** [examples/opencv_preview.py](examples/opencv_preview.py) shows the live picture. OpenCV picks cameras by number; list them with `ffmpeg -f avfoundation -list_devices true -i ""`.
+
+```python
+cap = cv2.VideoCapture(2, cv2.CAP_AVFOUNDATION)   # the number of "OBS Virtual Camera"
+cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1920); cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 1080)
+ok, frame = cap.read()
+```
+
+**Unity:**
+
+```csharp
+var cam = new WebCamTexture("OBS Virtual Camera", 1920, 1080, 30);  // or "PhoneCam"
+GetComponent<Renderer>().material.mainTexture = cam;
+cam.Play();
+```
+
+The first time, macOS asks for camera permission for Terminal, your editor or Unity. Click Allow.
+
 ## Using the phone app
 
 | | |
