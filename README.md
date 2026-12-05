@@ -58,12 +58,12 @@ When the phone isn't connected, the PhoneCam camera shows a *"Waiting for your p
 
 Both see the virtual camera like any webcam. Keep PhoneCam open on the Mac.
 
-**Python (OpenCV):** [examples/opencv_preview.py](examples/opencv_preview.py) shows the live picture. OpenCV picks cameras by number; list them with `ffmpeg -f avfoundation -list_devices true -i ""`.
+**Python (OpenCV):** [examples/opencv_preview.py](examples/opencv_preview.py) shows the live picture. Copy its `find_camera()` into your code: OpenCV numbers cameras by their unique ID, not in the order macOS or ffmpeg lists them, so the index is easy to get wrong.
 
 ```python
-cap = cv2.VideoCapture(2, cv2.CAP_AVFOUNDATION)   # the number of "OBS Virtual Camera"
-cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1920); cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 1080)
-ok, frame = cap.read()
+index, name = find_camera()                      # e.g. (1, "OBS Virtual Camera")
+cap = cv2.VideoCapture(index, cv2.CAP_AVFOUNDATION)
+ok, frame = cap.read()                           # 1920x1080 BGR
 ```
 
 **Unity:**
