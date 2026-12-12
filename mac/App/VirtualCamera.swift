@@ -102,8 +102,9 @@ final class VirtualCamera: ObservableObject {
     private func attach(_ dev: CMIODeviceID, name: String) {
         let streams: [CMIOStreamID] = Self.array(dev, CMIOObjectPropertySelector(kCMIODevicePropertyStreams))
         guard streams.count >= 2 else { return }
-        // The sink is the stream that takes input (direction 1); the other one is what apps read.
-        let sink = streams.first { Self.value(UInt32.self, $0, CMIOObjectPropertySelector(kCMIOStreamPropertyDirection)) == 1 } ?? streams[1]
+        // The sink is the stream we send frames into: direction 0 ("output" from the Mac's side). Direction 1 is the
+        // camera stream video apps read; feeding that one sends nothing (it's how OBS Virtual Camera stayed empty).
+        let sink = streams.first { Self.value(UInt32.self, $0, CMIOObjectPropertySelector(kCMIOStreamPropertyDirection)) == 0 } ?? streams[1]
         let source = streams.first { $0 != sink } ?? streams[0]
         var q: Unmanaged<CMSimpleQueue>?
         guard CMIOStreamCopyBufferQueue(sink, { _, _, _ in }, nil, &q) == noErr, let q else { return }
